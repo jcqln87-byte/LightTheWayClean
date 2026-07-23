@@ -15,17 +15,19 @@ import {
   View,
 } from "react-native";
 
-import BreathingCircle from "./Sunroom/BreathingCircle";
+import BreathingCircle from "../../components/Sunroom/BreathingCircle";
+
+import FrontPorch from "../../components/rooms/FrontPorch";
 
 const { width, height } = Dimensions.get("window");
 
-const porchImage = require("../assets/images/Front_Porch_01.jpeg");
-const entrywayImage = require("../assets/images/entryway.jpeg");
-const mainRoomImage = require("../assets/images/mainroom.jpeg");
-const sunroomImage = require("../assets/images/sunroom.jpeg");
-const kitchenImage = require("../assets/images/kitchen.jpeg");
-const bedroomImage = require("../assets/images/bedroom.jpeg");
-const bathroomImage = require("../assets/images/bathroom.jpeg");
+const porchImage = require("../../assets/images/Front_Porch_01.jpeg");
+const entrywayImage = require("../../assets/images/entryway.jpeg");
+const mainRoomImage = require("../../assets/images/mainroom.jpeg");
+const sunroomImage = require("../../assets/images/sunroom.jpeg");
+const kitchenImage = require("../../assets/images/kitchen.jpeg");
+const bedroomImage = require("../../assets/images/bedroom.jpeg");
+const bathroomImage = require("../../assets/images/bathroom.jpeg");
 
 const cursiveFont = Platform.select({
   ios: "Snell Roundhand",
@@ -83,6 +85,37 @@ type SunroomActivity =
   | "scripture";
 
 type SunroomStage = "arrival" | "menu" | "activity" | "closing";
+
+type KitchenActivity =
+  | "cook"
+  | "ingredients"
+  | "grocery"
+  | "mealPrep"
+  | "goals"
+  | "support"
+  | "easyMeals"
+  | "substitution";
+
+type KitchenStage = "arrival" | "menu" | "activity";
+
+type KitchenCookStep = "preference" | "dietary" | "result";
+
+type KitchenMealPreference =
+  | "quick"
+  | "healthy"
+  | "comfort"
+  | "snack"
+  | "ingredients";
+
+type KitchenDietaryOption =
+  | "highProtein"
+  | "vegetarian"
+  | "vegan"
+  | "glutenFree"
+  | "dairyFree"
+  | "budget"
+  | "kidFriendly"
+  | "none";
 
 type JournalBeginMode =
   | "cover"
@@ -751,7 +784,7 @@ function buildWisdomPlan(
 }
 
 
-export default function House() {
+export default function HomeScreen() {
   const [porchFinished, setPorchFinished] = useState(false);
   const [roomReached, setRoomReached] = useState(false);
   const [entrywayReady, setEntrywayReady] = useState(false);
@@ -795,6 +828,19 @@ export default function House() {
   const [morningRelease, setMorningRelease] = useState("");
   const [morningKindness, setMorningKindness] = useState("");
 
+  // Kitchen — practical nourishment framework
+  const [kitchenStage, setKitchenStage] = useState<KitchenStage>("arrival");
+  const [kitchenActivity, setKitchenActivity] =
+    useState<KitchenActivity | null>(null);
+  const [kitchenCookStep, setKitchenCookStep] =
+    useState<KitchenCookStep>("preference");
+  const [kitchenMealPreference, setKitchenMealPreference] =
+    useState<KitchenMealPreference | null>(null);
+  const [kitchenDietaryOptions, setKitchenDietaryOptions] = useState<
+    KitchenDietaryOption[]
+  >([]);
+  const [kitchenCustomNote, setKitchenCustomNote] = useState("");
+
   const isEntering = useRef(false);
   const porchArrivalFinished = useRef(false);
   const isMovingToRoom = useRef(false);
@@ -836,6 +882,12 @@ export default function House() {
   const breathingCircleOpacity = useRef(new Animated.Value(0.72)).current;
   const breathingRunning = useRef(false);
   const meditationTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const kitchenArrivalOpacity = useRef(new Animated.Value(0)).current;
+  const kitchenContentOpacity = useRef(new Animated.Value(0)).current;
+  const kitchenCardAnimations = useRef(
+    Array.from({ length: 4 }, () => new Animated.Value(0)),
+  ).current;
 
   const suggestionAnimations = useRef(
     suggestions.map(() => new Animated.Value(0)),
@@ -1479,6 +1531,151 @@ export default function House() {
   };
 
 
+  const kitchenActivities: Array<{
+    id: KitchenActivity;
+    icon: string;
+    title: string;
+    description: string;
+    prompt: string;
+  }> = [
+    {
+      id: "cook",
+      icon: "🍳",
+      title: "Help me decide what to cook",
+      description: "Meals that fit your day.",
+      prompt: "Tell me what kind of meal would feel manageable today.",
+    },
+    {
+      id: "ingredients",
+      icon: "🥕",
+      title: "Cook with what I have",
+      description: "Use what’s already in your kitchen.",
+      prompt: "List what you have on hand, even if it feels random.",
+    },
+    {
+      id: "support",
+      icon: "🌿",
+      title: "Find the best foods for my health",
+      description: "Support your health with food.",
+      prompt: "What would you like food to help support today?",
+    },
+    {
+      id: "grocery",
+      icon: "🛒",
+      title: "Plan ahead",
+      description: "Meal plans and grocery lists.",
+      prompt: "What would make the days ahead feel easier?",
+    },
+  ];
+
+  const resetKitchenExperience = () => {
+    setKitchenStage("arrival");
+    setKitchenActivity(null);
+    setKitchenCookStep("preference");
+    setKitchenMealPreference(null);
+    setKitchenDietaryOptions([]);
+    setKitchenCustomNote("");
+    kitchenArrivalOpacity.setValue(0);
+    kitchenContentOpacity.setValue(0);
+    kitchenCardAnimations.forEach((animation) => animation.setValue(0));
+  };
+
+  const animateKitchenCardsIn = () => {
+    kitchenCardAnimations.forEach((animation) => animation.setValue(0));
+
+    Animated.stagger(
+      120,
+      kitchenCardAnimations.map((animation) =>
+        Animated.timing(animation, {
+          toValue: 1,
+          duration: 500,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ),
+    ).start();
+  };
+
+  const beginKitchenExperience = () => {
+    resetKitchenExperience();
+
+    Animated.sequence([
+      Animated.delay(220),
+      Animated.timing(kitchenArrivalOpacity, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }),
+      Animated.delay(850),
+      Animated.timing(kitchenArrivalOpacity, {
+        toValue: 0,
+        duration: 350,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+      Animated.delay(80),
+    ]).start(() => {
+      setKitchenStage("menu");
+      kitchenContentOpacity.setValue(0);
+      Animated.timing(kitchenContentOpacity, {
+        toValue: 1,
+        duration: 600,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }).start(animateKitchenCardsIn);
+    });
+  };
+
+  const openKitchenActivity = (activity: KitchenActivity) => {
+    setKitchenCookStep("preference");
+    setKitchenMealPreference(null);
+    setKitchenDietaryOptions([]);
+    setKitchenCustomNote("");
+
+    Animated.timing(kitchenContentOpacity, {
+      toValue: 0,
+      duration: 260,
+      useNativeDriver: true,
+    }).start(() => {
+      setKitchenActivity(activity);
+      setKitchenStage("activity");
+      kitchenContentOpacity.setValue(0);
+      Animated.timing(kitchenContentOpacity, {
+        toValue: 1,
+        duration: 480,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }).start();
+    });
+  };
+
+  const toggleKitchenDietaryOption = (option: KitchenDietaryOption) => {
+    if (option === "none") {
+      setKitchenDietaryOptions(["none"]);
+      return;
+    }
+
+    setKitchenDietaryOptions((current) => {
+      const withoutNone = current.filter((item) => item !== "none");
+      return withoutNone.includes(option)
+        ? withoutNone.filter((item) => item !== option)
+        : [...withoutNone, option];
+    });
+  };
+
+  const returnToKitchenMenu = () => {
+    Keyboard.dismiss();
+    setKitchenActivity(null);
+    setKitchenCookStep("preference");
+    setKitchenMealPreference(null);
+    setKitchenDietaryOptions([]);
+    setKitchenCustomNote("");
+    setKitchenStage("menu");
+    kitchenContentOpacity.setValue(1);
+    animateKitchenCardsIn();
+  };
+
   const finishRoomTransition = (room: Room) => {
     if (roomTransitionFinished.current) return;
 
@@ -1492,6 +1689,10 @@ export default function House() {
 
     if (room === "sunroom") {
       setTimeout(beginSunroomExperience, 120);
+    }
+
+    if (room === "kitchen") {
+      setTimeout(beginKitchenExperience, 120);
     }
   };
 
@@ -1716,6 +1917,7 @@ export default function House() {
     unpackOpacity.setValue(0);
 
     resetSunroomExperience();
+    resetKitchenExperience();
 
     Animated.parallel([
       Animated.timing(roomOpacity, {
@@ -3116,6 +3318,328 @@ export default function House() {
           </KeyboardAvoidingView>
         )}
 
+        {roomReached && selectedRoom === "kitchen" && (
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            style={styles.kitchenLayer}
+            pointerEvents="box-none"
+          >
+            {kitchenStage === "arrival" && (
+              <Animated.Text
+                pointerEvents="none"
+                style={[
+                  styles.kitchenArrivalText,
+                  { opacity: kitchenArrivalOpacity },
+                ]}
+              >
+                let’s make nourishment feel a little easier.
+              </Animated.Text>
+            )}
+
+            {kitchenStage === "menu" && (
+              <Animated.View
+                style={[
+                  styles.kitchenMenuShell,
+                  { opacity: kitchenContentOpacity },
+                ]}
+              >
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.kitchenMenuContent}
+                >
+                  <Text style={styles.kitchenSubtitle}>
+                    How can I help you today?
+                  </Text>
+
+                  {kitchenActivities.map((activity, index) => (
+                    <Animated.View
+                      key={activity.id}
+                      style={{
+                        opacity: kitchenCardAnimations[index],
+                        transform: [
+                          {
+                            translateY: kitchenCardAnimations[index].interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [12, 0],
+                            }),
+                          },
+                        ],
+                      }}
+                    >
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => openKitchenActivity(activity.id)}
+                        style={styles.kitchenCard}
+                      >
+                        <View style={styles.kitchenCardIconWrap}>
+                          <Text style={styles.kitchenCardIcon}>{activity.icon}</Text>
+                        </View>
+                        <View style={styles.kitchenCardCopy}>
+                          <Text style={styles.kitchenCardTitle}>
+                            {activity.title}
+                          </Text>
+                          <Text style={styles.kitchenCardText}>
+                            {activity.description}
+                          </Text>
+                        </View>
+                        <Text style={styles.kitchenCardArrow}>›</Text>
+                      </TouchableOpacity>
+                    </Animated.View>
+                  ))}
+
+                  <Text style={styles.kitchenFooterNote}>
+                    Simple is still nourishing. Start with what feels possible.
+                  </Text>
+                </ScrollView>
+              </Animated.View>
+            )}
+
+            {kitchenStage === "activity" && kitchenActivity && (
+              <Animated.View
+                style={[
+                  styles.kitchenActivityCard,
+                  { opacity: kitchenContentOpacity },
+                ]}
+              >
+                {(() => {
+                  const activity = kitchenActivities.find(
+                    (item) => item.id === kitchenActivity,
+                  );
+
+                  if (!activity) return null;
+
+                  if (kitchenActivity === "cook") {
+                    const preferenceOptions: Array<{
+                      id: KitchenMealPreference;
+                      icon: string;
+                      label: string;
+                    }> = [
+                      { id: "quick", icon: "⚡", label: "Quick & easy" },
+                      { id: "healthy", icon: "🥗", label: "Something healthy" },
+                      { id: "comfort", icon: "🍝", label: "Comfort food" },
+                      { id: "snack", icon: "🍎", label: "A snack" },
+                      { id: "ingredients", icon: "🧺", label: "Use what I have" },
+                    ];
+
+                    const dietaryOptions: Array<{
+                      id: KitchenDietaryOption;
+                      label: string;
+                    }> = [
+                      { id: "highProtein", label: "High protein" },
+                      { id: "vegetarian", label: "Vegetarian" },
+                      { id: "vegan", label: "Vegan" },
+                      { id: "glutenFree", label: "Gluten-free" },
+                      { id: "dairyFree", label: "Dairy-free" },
+                      { id: "budget", label: "Budget friendly" },
+                      { id: "kidFriendly", label: "Kid friendly" },
+                      { id: "none", label: "No restrictions" },
+                    ];
+
+                    const preferenceLabel =
+                      preferenceOptions.find(
+                        (option) => option.id === kitchenMealPreference,
+                      )?.label ?? "something that feels manageable";
+
+                    return (
+                      <ScrollView
+                        showsVerticalScrollIndicator={false}
+                        keyboardShouldPersistTaps="handled"
+                        contentContainerStyle={styles.kitchenActivityScroll}
+                      >
+                        <View style={styles.kitchenActivityHeader}>
+                          <Text style={styles.kitchenActivityIcon}>🍳</Text>
+                          <Text style={styles.kitchenActivityTitle}>
+                            Let’s figure it out together.
+                          </Text>
+                        </View>
+
+                        {kitchenCookStep === "preference" && (
+                          <>
+                            <Text style={styles.kitchenActivityText}>
+                              What sounds good today?
+                            </Text>
+
+                            <View style={styles.kitchenChoiceList}>
+                              {preferenceOptions.map((option) => (
+                                <TouchableOpacity
+                                  key={option.id}
+                                  activeOpacity={0.78}
+                                  onPress={() => {
+                                    setKitchenMealPreference(option.id);
+                                    setKitchenCookStep("dietary");
+                                  }}
+                                  style={styles.kitchenChoiceRow}
+                                >
+                                  <Text style={styles.kitchenChoiceIcon}>
+                                    {option.icon}
+                                  </Text>
+                                  <Text style={styles.kitchenChoiceLabel}>
+                                    {option.label}
+                                  </Text>
+                                  <Text style={styles.kitchenChoiceArrow}>›</Text>
+                                </TouchableOpacity>
+                              ))}
+                            </View>
+                          </>
+                        )}
+
+                        {kitchenCookStep === "dietary" && (
+                          <>
+                            <Text style={styles.kitchenActivityText}>
+                              Anything I should keep in mind?
+                            </Text>
+                            <Text style={styles.kitchenActivityHint}>
+                              Choose any that apply.
+                            </Text>
+
+                            <View style={styles.kitchenChipGrid}>
+                              {dietaryOptions.map((option) => {
+                                const selected =
+                                  kitchenDietaryOptions.includes(option.id);
+
+                                return (
+                                  <TouchableOpacity
+                                    key={option.id}
+                                    activeOpacity={0.78}
+                                    onPress={() =>
+                                      toggleKitchenDietaryOption(option.id)
+                                    }
+                                    style={[
+                                      styles.kitchenChip,
+                                      selected && styles.kitchenChipSelected,
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.kitchenChipText,
+                                        selected &&
+                                          styles.kitchenChipTextSelected,
+                                      ]}
+                                    >
+                                      {option.label}
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
+
+                            <TextInput
+                              value={kitchenCustomNote}
+                              onChangeText={setKitchenCustomNote}
+                              placeholder="anything else? allergies, dislikes, time..."
+                              placeholderTextColor="rgba(91, 66, 44, 0.46)"
+                              multiline
+                              maxLength={500}
+                              style={styles.kitchenNoteInput}
+                              textAlignVertical="top"
+                            />
+
+                            <TouchableOpacity
+                              activeOpacity={0.82}
+                              onPress={() => setKitchenCookStep("result")}
+                              style={styles.kitchenPrimaryButton}
+                            >
+                              <Text style={styles.kitchenPrimaryButtonText}>
+                                Find something for me
+                              </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                              activeOpacity={0.8}
+                              onPress={() => setKitchenCookStep("preference")}
+                              style={styles.kitchenTextButton}
+                            >
+                              <Text style={styles.kitchenTextButtonText}>
+                                change what sounds good
+                              </Text>
+                            </TouchableOpacity>
+                          </>
+                        )}
+
+                        {kitchenCookStep === "result" && (
+                          <>
+                            <Text style={styles.kitchenActivityText}>
+                              {preferenceLabel} sounds like a good place to begin.
+                            </Text>
+
+                            <View style={styles.kitchenResultCard}>
+                              <Text style={styles.kitchenResultTitle}>
+                                Your preferences are ready.
+                              </Text>
+                              <Text style={styles.kitchenResultText}>
+                                This first guided flow now remembers what sounds
+                                good and what dietary needs matter. The next layer
+                                will connect these choices to personalized meal
+                                ideas and recipes.
+                              </Text>
+                              {kitchenCustomNote.trim() ? (
+                                <Text style={styles.kitchenResultNote}>
+                                  I’ll also keep in mind: {kitchenCustomNote.trim()}
+                                </Text>
+                              ) : null}
+                            </View>
+
+                            <TouchableOpacity
+                              activeOpacity={0.82}
+                              onPress={() => setKitchenCookStep("preference")}
+                              style={styles.kitchenPrimaryButton}
+                            >
+                              <Text style={styles.kitchenPrimaryButtonText}>
+                                start again
+                              </Text>
+                            </TouchableOpacity>
+                          </>
+                        )}
+
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={returnToKitchenMenu}
+                          style={styles.kitchenTextButton}
+                        >
+                          <Text style={styles.kitchenTextButtonText}>
+                            back to the kitchen choices
+                          </Text>
+                        </TouchableOpacity>
+                      </ScrollView>
+                    );
+                  }
+
+                  return (
+                    <>
+                      <View style={styles.kitchenActivityHeader}>
+                        <Text style={styles.kitchenActivityIcon}>
+                          {activity.icon}
+                        </Text>
+                        <Text style={styles.kitchenActivityTitle}>
+                          {activity.title}
+                        </Text>
+                      </View>
+                      <Text style={styles.kitchenActivityText}>
+                        {activity.prompt}
+                      </Text>
+                      <View style={styles.kitchenComingSoonCard}>
+                        <Text style={styles.kitchenComingSoonText}>
+                          This guided experience is ready for its next layer.
+                          We’ll build each kitchen tool one at a time.
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        activeOpacity={0.82}
+                        onPress={returnToKitchenMenu}
+                        style={styles.kitchenPrimaryButton}
+                      >
+                        <Text style={styles.kitchenPrimaryButtonText}>
+                          choose another kitchen tool
+                        </Text>
+                      </TouchableOpacity>
+                    </>
+                  );
+                })()}
+              </Animated.View>
+            )}
+          </KeyboardAvoidingView>
+        )}
+
         {roomReached && (
           <TouchableOpacity
             activeOpacity={0.8}
@@ -4159,6 +4683,295 @@ const styles = StyleSheet.create({
     fontSize: 25,
     lineHeight: 33,
     textAlign: "center",
+  },
+
+  kitchenLayer: {
+    ...StyleSheet.absoluteFillObject,
+    paddingTop: 78,
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  kitchenArrivalText: {
+    color: "#FFF8E9",
+    fontFamily: cursiveFont,
+    fontSize: 29,
+    lineHeight: 38,
+    textAlign: "center",
+    paddingHorizontal: 28,
+    textShadowColor: "rgba(54, 35, 18, 0.90)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 8,
+  },
+  kitchenMenuShell: {
+    width: "100%",
+    maxWidth: 420,
+    maxHeight: "78%",
+    borderRadius: 32,
+    borderWidth: 1,
+    borderColor: "rgba(255, 244, 224, 0.38)",
+    backgroundColor: "rgba(44, 31, 20, 0.44)",
+    overflow: "hidden",
+  },
+  kitchenMenuContent: {
+    paddingTop: 27,
+    paddingHorizontal: 15,
+    paddingBottom: 28,
+  },
+  kitchenSubtitle: {
+    color: "#FFF7E8",
+    fontFamily: cursiveFont,
+    fontSize: 27,
+    lineHeight: 35,
+    textAlign: "center",
+    marginBottom: 18,
+    paddingHorizontal: 18,
+    textShadowColor: "rgba(45, 28, 15, 0.88)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 7,
+  },
+  kitchenCard: {
+    minHeight: 88,
+    marginBottom: 13,
+    paddingVertical: 15,
+    paddingHorizontal: 14,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: "rgba(255, 244, 222, 0.48)",
+    backgroundColor: "rgba(255, 250, 240, 0.76)",
+    flexDirection: "row",
+    alignItems: "center",
+    shadowColor: "#2F1D10",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  kitchenCardIconWrap: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(236, 218, 187, 0.56)",
+    marginRight: 11,
+  },
+  kitchenCardIcon: {
+    fontSize: 20,
+  },
+  kitchenCardCopy: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  kitchenCardTitle: {
+    color: "#563A24",
+    fontFamily: cursiveFont,
+    fontSize: 19,
+    lineHeight: 24,
+  },
+  kitchenCardText: {
+    color: "#6B5949",
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  kitchenCardArrow: {
+    color: "rgba(86, 58, 36, 0.58)",
+    fontSize: 28,
+    lineHeight: 30,
+  },
+  kitchenFooterNote: {
+    color: "#F8EEDB",
+    fontFamily: cursiveFont,
+    fontSize: 17,
+    lineHeight: 23,
+    textAlign: "center",
+    marginTop: 10,
+    paddingHorizontal: 12,
+  },
+  kitchenActivityCard: {
+    width: "100%",
+    maxWidth: 410,
+    maxHeight: "84%",
+    paddingVertical: 22,
+    paddingHorizontal: 18,
+    borderRadius: 32,
+    borderWidth: 1,
+    borderColor: "rgba(255, 244, 224, 0.68)",
+    backgroundColor: "rgba(255, 249, 237, 0.94)",
+    overflow: "hidden",
+  },
+  kitchenActivityScroll: {
+    paddingBottom: 4,
+  },
+  kitchenActivityHeader: {
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  kitchenActivityIcon: {
+    fontSize: 28,
+    marginBottom: 4,
+  },
+  kitchenActivityTitle: {
+    color: "#553922",
+    fontFamily: cursiveFont,
+    fontSize: 27,
+    lineHeight: 34,
+    textAlign: "center",
+  },
+  kitchenActivityText: {
+    color: "#654F3D",
+    fontFamily: cursiveFont,
+    fontSize: 22,
+    lineHeight: 29,
+    textAlign: "center",
+    marginTop: 8,
+  },
+  kitchenActivityHint: {
+    color: "#7A6757",
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 3,
+    marginBottom: 13,
+  },
+  kitchenChoiceList: {
+    marginTop: 16,
+  },
+  kitchenChoiceRow: {
+    minHeight: 58,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(185, 147, 103, 0.34)",
+    backgroundColor: "rgba(244, 232, 211, 0.70)",
+    paddingVertical: 10,
+    paddingHorizontal: 13,
+    marginBottom: 9,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  kitchenChoiceIcon: {
+    fontSize: 20,
+    width: 33,
+  },
+  kitchenChoiceLabel: {
+    flex: 1,
+    color: "#5A402B",
+    fontFamily: cursiveFont,
+    fontSize: 19,
+  },
+  kitchenChoiceArrow: {
+    color: "rgba(86, 58, 36, 0.58)",
+    fontSize: 25,
+  },
+  kitchenChipGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 4,
+    marginBottom: 16,
+  },
+  kitchenChip: {
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(163, 126, 85, 0.42)",
+    backgroundColor: "rgba(250, 242, 228, 0.82)",
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  kitchenChipSelected: {
+    borderColor: "rgba(91, 120, 76, 0.70)",
+    backgroundColor: "rgba(215, 229, 205, 0.92)",
+  },
+  kitchenChipText: {
+    color: "#694F39",
+    fontSize: 13,
+  },
+  kitchenChipTextSelected: {
+    color: "#40543A",
+    fontWeight: "600",
+  },
+  kitchenNoteInput: {
+    minHeight: 92,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(163, 126, 85, 0.34)",
+    backgroundColor: "rgba(255, 252, 245, 0.86)",
+    color: "#554333",
+    fontSize: 15,
+    lineHeight: 21,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  kitchenResultCard: {
+    marginTop: 18,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: "rgba(117, 144, 103, 0.34)",
+    backgroundColor: "rgba(225, 236, 217, 0.76)",
+    paddingVertical: 17,
+    paddingHorizontal: 16,
+  },
+  kitchenResultTitle: {
+    color: "#42513D",
+    fontFamily: cursiveFont,
+    fontSize: 21,
+    textAlign: "center",
+  },
+  kitchenResultText: {
+    color: "#52604D",
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: "center",
+    marginTop: 7,
+  },
+  kitchenResultNote: {
+    color: "#52604D",
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: "center",
+    marginTop: 10,
+    fontStyle: "italic",
+  },
+  kitchenComingSoonCard: {
+    marginTop: 18,
+    padding: 16,
+    borderRadius: 21,
+    backgroundColor: "rgba(225, 236, 217, 0.72)",
+  },
+  kitchenComingSoonText: {
+    color: "#4D5848",
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: "center",
+  },
+  kitchenPrimaryButton: {
+    alignSelf: "center",
+    marginTop: 18,
+    paddingVertical: 11,
+    paddingHorizontal: 23,
+    borderRadius: 24,
+    backgroundColor: "rgba(91, 61, 36, 0.92)",
+  },
+  kitchenPrimaryButtonText: {
+    color: "#FFF9EE",
+    fontFamily: cursiveFont,
+    fontSize: 18,
+    textAlign: "center",
+  },
+  kitchenTextButton: {
+    alignSelf: "center",
+    marginTop: 13,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+  },
+  kitchenTextButtonText: {
+    color: "#735A43",
+    fontFamily: cursiveFont,
+    fontSize: 16,
+    textAlign: "center",
+    textDecorationLine: "underline",
   },
 
   backButton: {
