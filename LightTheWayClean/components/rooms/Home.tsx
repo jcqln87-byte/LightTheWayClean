@@ -39,7 +39,6 @@ const cursiveFont = Platform.select({
 });
 
 const sageText = "#F1F6ED";
-const softSage = "#E1ECD9";
 
 // Temporary framework setting.
 // Later this will come from My House → My Encouragement.
@@ -54,7 +53,6 @@ type Guidance = {
 };
 
 type Suggestion = {
-  icon: string;
   text: string;
 };
 
@@ -143,13 +141,11 @@ type UnpackPlan = {
 };
 
 const suggestions: Suggestion[] = [
-  { icon: "🧺", text: "Take me straight to Unpack." },
-  { icon: "🌿", text: "I need advice about something." },
-  { icon: "☀", text: "I need a quiet moment." },
-  { icon: "♨", text: "I don’t know what to cook." },
-  { icon: "☾", text: "I need help winding down for sleep." },
-  { icon: "🫧", text: "I need self care." },
-  { icon: "✨", text: "I have something to celebrate." },
+  { text: "Something’s on my mind" },
+  { text: "I need a quiet moment" },
+  { text: "Help me nourish my body" },
+  { text: "Help me slow down and rest" },
+  { text: "Self-care" },
 ];
 
 function getRoomImage(room: Room) {
@@ -199,6 +195,8 @@ function understandNeed(message: string): Guidance {
       "vegetables",
       "fruit",
       "nutrition",
+      "nourish",
+      "nourishing",
       "diet",
       "water",
       "hydration",
@@ -236,6 +234,7 @@ function understandNeed(message: string): Guidance {
       "night routine",
       "sleep routine",
       "rest tonight",
+      "help me slow down and rest",
       "wind down",
       "winding down",
       "clear my mind before bed",
@@ -929,31 +928,34 @@ export default function Home() {
   }, [appOpacity, helloOpacity, invitationOpacity]);
 
   const animateEntrywayControlsIn = () => {
+    suggestionAnimations.forEach((animation) => animation.setValue(0));
+
     Animated.sequence([
       Animated.timing(questionOpacity, {
         toValue: 1,
-        duration: 700,
+        duration: 760,
         easing: Easing.out(Easing.ease),
         useNativeDriver: true,
       }),
-      Animated.delay(75),
-      Animated.timing(inputOpacity, {
-        toValue: 1,
-        duration: 550,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
-      }),
+      Animated.delay(120),
       Animated.stagger(
-        70,
+        165,
         suggestionAnimations.map((animation) =>
-          Animated.timing(animation, {
+          Animated.spring(animation, {
             toValue: 1,
-            duration: 300,
-            easing: Easing.out(Easing.ease),
+            speed: 7,
+            bounciness: 5,
             useNativeDriver: true,
           }),
         ),
       ),
+      Animated.delay(120),
+      Animated.timing(inputOpacity, {
+        toValue: 1,
+        duration: 620,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }),
     ]).start(() => setEntrywayReady(true));
   };
 
@@ -2152,29 +2154,40 @@ export default function Home() {
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.panelContent}
               >
-                <TextInput
-                  value={message}
-                  onChangeText={setMessage}
-                  placeholder="tell me what’s going on..."
-                  placeholderTextColor="rgba(241, 246, 237, 0.72)"
-                  multiline
-                  maxLength={500}
-                  style={styles.textInput}
-                  textAlignVertical="top"
-                  editable={!isResponding}
-                />
-
-                <Text style={styles.suggestionHeading}>or choose a place to begin</Text>
+                <Text style={styles.suggestionHeading}>choose the note that feels like you</Text>
 
                 <View style={styles.suggestionGrid}>
                   {suggestions.map((suggestion, index) => {
+                    const flutterDirection = index % 2 === 0 ? -1 : 1;
                     const animatedStyle = {
                       opacity: suggestionAnimations[index],
                       transform: [
                         {
                           translateY: suggestionAnimations[index].interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [7, 0],
+                            inputRange: [0, 0.72, 1],
+                            outputRange: [-34, 5, 0],
+                          }),
+                        },
+                        {
+                          translateX: suggestionAnimations[index].interpolate({
+                            inputRange: [0, 0.55, 1],
+                            outputRange: [flutterDirection * 13, flutterDirection * -3, 0],
+                          }),
+                        },
+                        {
+                          rotate: suggestionAnimations[index].interpolate({
+                            inputRange: [0, 0.55, 1],
+                            outputRange: [
+                              `${flutterDirection * 5}deg`,
+                              `${flutterDirection * -1.2}deg`,
+                              "0deg",
+                            ],
+                          }),
+                        },
+                        {
+                          scale: suggestionAnimations[index].interpolate({
+                            inputRange: [0, 0.8, 1],
+                            outputRange: [0.94, 1.015, 1],
                           }),
                         },
                       ],
@@ -2185,8 +2198,8 @@ export default function Home() {
                         key={suggestion.text}
                         style={[
                           styles.suggestionCardWrapper,
-                          suggestion.text === "Take me straight to Unpack." &&
-                            styles.unpackShortcutWrapper,
+                          index === suggestions.length - 1 &&
+                            styles.lastStickyNoteWrapper,
                           animatedStyle,
                         ]}
                       >
@@ -2194,31 +2207,66 @@ export default function Home() {
                           activeOpacity={0.76}
                           onPress={() => chooseSuggestion(suggestion.text)}
                           disabled={isResponding}
-                          style={[
-                            styles.suggestionCard,
-                            suggestion.text === "Take me straight to Unpack." &&
-                              styles.unpackShortcutCard,
-                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={suggestion.text}
+                          accessibilityHint="Opens the room that matches this need"
+                          style={styles.suggestionCard}
                         >
-                          <Text style={styles.suggestionIcon}>{suggestion.icon}</Text>
-                          <Text style={styles.suggestionText}>{suggestion.text}</Text>
+                          <View pointerEvents="none" style={styles.stickyNoteFold} />
+                          <View pointerEvents="none" style={styles.stickyNoteCrease} />
+                          <View pointerEvents="none" style={styles.stickyNoteCrinkle} />
+                          <Text
+                            style={styles.suggestionText}
+                            numberOfLines={4}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.72}
+                          >
+                            {suggestion.text}
+                          </Text>
                         </TouchableOpacity>
+                        <View pointerEvents="none" style={styles.clearTape} />
                       </Animated.View>
                     );
                   })}
                 </View>
 
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={submitMessage}
-                  disabled={!message.trim() || isResponding}
-                  style={[
-                    styles.continueButton,
-                    (!message.trim() || isResponding) && styles.continueButtonDisabled,
-                  ]}
-                >
-                  <Text style={styles.continueText}>Continue</Text>
-                </TouchableOpacity>
+                <View style={styles.otherArea}>
+                  <View pointerEvents="none" style={styles.scrapPaperShadow} />
+                  <View style={styles.scrapPaper}>
+                    <View pointerEvents="none" style={styles.scrapFiberTop} />
+                    <View pointerEvents="none" style={styles.scrapFiberBottom} />
+                    <Text style={styles.otherPrompt}>Something else?</Text>
+                    <TextInput
+                      value={message}
+                      onChangeText={setMessage}
+                      placeholder="write it here…"
+                      placeholderTextColor="rgba(54, 67, 49, 0.58)"
+                      multiline
+                      maxLength={500}
+                      style={styles.textInput}
+                      textAlignVertical="center"
+                      editable={!isResponding}
+                      accessibilityLabel="Something else"
+                      accessibilityHint="Describe what you would like help with"
+                      returnKeyType="done"
+                    />
+                  </View>
+
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={submitMessage}
+                    disabled={!message.trim() || isResponding}
+                    style={[
+                      styles.continueButton,
+                      (!message.trim() || isResponding) && styles.continueButtonDisabled,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Continue"
+                    accessibilityState={{ disabled: !message.trim() || isResponding }}
+                  >
+                    <Text style={styles.continueText}>Continue</Text>
+                  </TouchableOpacity>
+                </View>
               </ScrollView>
             </Animated.View>
 
@@ -2246,326 +2294,27 @@ export default function Home() {
               livingRoomStage={livingRoomStage}
               styles={styles}
               mainRoomResponseOpacity={mainRoomResponseOpacity}
+              mainRoomMenuOpacity={mainRoomMenuOpacity}
               adviceMessage={adviceMessage}
               adviceReflection={adviceReflection}
               setAdviceMessage={setAdviceMessage}
               respondToAdvice={respondToAdvice}
               onKeepTalking={() => setLivingRoomStage("advice")}
               showLivingRoomMenu={showLivingRoomMenu}
+              openUnpack={openUnpack}
+              openAdvice={openAdvice}
+              unpackOpacity={unpackOpacity}
+              chooseUnpackScope={chooseUnpackScope}
+              returnToLivingRoomMenu={returnToLivingRoomMenu}
+              unpackScope={unpackScope}
+              mainRoomMessage={mainRoomMessage}
+              setMainRoomMessage={setMainRoomMessage}
+              createUnpackPlan={createUnpackPlan}
+              returnToUnpackScope={() => setLivingRoomStage("unpackScope")}
+              unpackPlan={unpackPlan}
             />
 
-            {livingRoomStage === "celebration" && (
-              <Animated.View
-                style={[
-                  styles.livingRoomResponseCard,
-                  { opacity: mainRoomResponseOpacity },
-                ]}
-              >
-                <Text style={styles.livingRoomResponseTitle}>
-                  Tell me the good news.
-                </Text>
-                <Text style={styles.livingRoomResponseText}>
-                  This deserves a little room of its own.
-                </Text>
 
-                <TextInput
-                  value={adviceMessage}
-                  onChangeText={setAdviceMessage}
-                  placeholder="what would you like to celebrate?"
-                  placeholderTextColor="rgba(86, 76, 65, 0.48)"
-                  multiline
-                  maxLength={1200}
-                  textAlignVertical="top"
-                  style={styles.adviceTextInput}
-                />
-
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={showLivingRoomMenu}
-                  style={styles.livingRoomTextButton}
-                >
-                  <Text style={styles.livingRoomTextButtonText}>
-                    choose something else
-                  </Text>
-                </TouchableOpacity>
-              </Animated.View>
-            )}
-
-            {livingRoomStage === "menu" && (
-              <Animated.View
-                style={[
-                  styles.livingRoomMenuCard,
-                  { opacity: mainRoomMenuOpacity },
-                ]}
-              >
-                <Text style={styles.livingRoomMenuTitle}>
-                  What would feel most helpful right now?
-                </Text>
-
-                <TouchableOpacity
-                  activeOpacity={0.82}
-                  onPress={openUnpack}
-                  style={styles.livingRoomFeatureCard}
-                >
-                  <Text style={styles.livingRoomFeatureTitle}>Unpack</Text>
-                  <Text style={styles.livingRoomFeatureText}>
-                    Organize your mind, day, or week and leave with a doable plan.
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  activeOpacity={0.82}
-                  onPress={openAdvice}
-                  style={styles.livingRoomComingSoonCard}
-                >
-                  <Text style={styles.livingRoomComingSoonTitle}>Talk it through</Text>
-                  <Text style={styles.livingRoomComingSoonText}>
-                    Stay with one situation and gently work through it.
-                  </Text>
-                </TouchableOpacity>
-
-                <View style={styles.livingRoomComingSoonCard}>
-                  <Text style={styles.livingRoomComingSoonTitle}>
-                    Find the next small step
-                  </Text>
-                  <Text style={styles.livingRoomComingSoonText}>
-                    Turn one concern into a clear place to begin.
-                  </Text>
-                </View>
-              </Animated.View>
-            )}
-
-            {livingRoomStage === "unpackScope" && (
-              <Animated.View
-                style={[styles.unpackScopeCard, { opacity: unpackOpacity }]}
-              >
-                <Text style={styles.unpackTitle}>Unpack</Text>
-                <Text style={styles.unpackIntro}>
-                  Where would you like to begin?
-                </Text>
-
-                <TouchableOpacity
-                  activeOpacity={0.82}
-                  onPress={() => chooseUnpackScope("mind")}
-                  style={styles.unpackScopeOption}
-                >
-                  <Text style={styles.unpackScopeTitle}>Mind</Text>
-                  <Text style={styles.unpackScopeText}>
-                    Clear the mental clutter.
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  activeOpacity={0.82}
-                  onPress={() => chooseUnpackScope("day")}
-                  style={styles.unpackScopeOption}
-                >
-                  <Text style={styles.unpackScopeTitle}>Today</Text>
-                  <Text style={styles.unpackScopeText}>
-                    Find a realistic path through today.
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  activeOpacity={0.82}
-                  onPress={() => chooseUnpackScope("week")}
-                  style={styles.unpackScopeOption}
-                >
-                  <Text style={styles.unpackScopeTitle}>This Week</Text>
-                  <Text style={styles.unpackScopeText}>
-                    Organize the days ahead without carrying them all at once.
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={returnToLivingRoomMenu}
-                  style={styles.livingRoomTextButton}
-                >
-                  <Text style={styles.livingRoomTextButtonText}>
-                    choose something else
-                  </Text>
-                </TouchableOpacity>
-              </Animated.View>
-            )}
-
-            {livingRoomStage === "unpackWriting" && unpackScope && (
-              <Animated.View
-                style={[styles.unpackWritingCard, { opacity: unpackOpacity }]}
-              >
-                <Text style={styles.unpackTitle}>
-                  {unpackScope === "mind"
-                    ? "Unpack my mind"
-                    : unpackScope === "day"
-                      ? "Unpack my day"
-                      : "Unpack my week"}
-                </Text>
-
-                <Text style={styles.unpackWritingPrompt}>
-                  Put it all here. It does not need to be organized yet.
-                </Text>
-
-                <TextInput
-                  value={mainRoomMessage}
-                  onChangeText={setMainRoomMessage}
-                  placeholder="start anywhere..."
-                  placeholderTextColor="rgba(86, 76, 65, 0.46)"
-                  multiline
-                  maxLength={2600}
-                  textAlignVertical="top"
-                  style={styles.unpackTextInput}
-                />
-
-                <TouchableOpacity
-                  activeOpacity={0.82}
-                  onPress={createUnpackPlan}
-                  disabled={!mainRoomMessage.trim()}
-                  style={[
-                    styles.livingRoomPrimaryButton,
-                    !mainRoomMessage.trim() && styles.unpackDisabledButton,
-                  ]}
-                >
-                  <Text style={styles.livingRoomPrimaryButtonText}>
-                    Help me sort this
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => setLivingRoomStage("unpackScope")}
-                  style={styles.livingRoomTextButton}
-                >
-                  <Text style={styles.livingRoomTextButtonText}>
-                    choose a different kind of unpack
-                  </Text>
-                </TouchableOpacity>
-              </Animated.View>
-            )}
-
-            {livingRoomStage === "unpackSorting" && (
-              <Animated.View
-                pointerEvents="none"
-                style={[styles.unpackSortingCard, { opacity: unpackOpacity }]}
-              >
-                <Text style={styles.unpackSortingTitle}>Thank you.</Text>
-                <Text style={styles.unpackSortingText}>
-                  I’m looking for a place to begin.
-                </Text>
-              </Animated.View>
-            )}
-
-            {livingRoomStage === "unpackPlan" && unpackPlan && unpackScope && (
-              <Animated.View
-                style={[styles.unpackPlanShell, { opacity: unpackOpacity }]}
-              >
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.unpackPlanContent}
-                >
-                  <Text style={styles.unpackPlanTitle}>
-                    Thank you for trusting me with this.
-                  </Text>
-                  <Text style={styles.unpackAcknowledgement}>
-                    {unpackPlan.acknowledgement}
-                  </Text>
-                  <Text style={styles.unpackReflection}>
-                    {unpackPlan.reflection}
-                  </Text>
-
-                  {unpackPlan.connectedThemes.length > 0 && (
-                    <View style={styles.unpackThemesCard}>
-                      <Text style={styles.unpackThemesTitle}>
-                        I noticed a few things that seem connected
-                      </Text>
-                      <Text style={styles.unpackThemesText}>
-                        {unpackPlan.connectedThemes.join("  •  ")}
-                      </Text>
-                    </View>
-                  )}
-
-                  <View style={styles.unpackCarryCard}>
-                    <Text style={styles.unpackCarryTitle}>
-                      {unpackScope === "week"
-                        ? "If I were sitting beside you, here’s what I’d keep in front of us this week."
-                        : unpackScope === "day"
-                          ? "If I were sitting beside you, here’s where I’d begin today."
-                          : "If I were sitting beside you, here’s what I’d carry first."}
-                    </Text>
-
-                    {unpackPlan.carry.map((item, index) => (
-                      <Text key={`carry-${index}`} style={styles.unpackPlanItem}>
-                        {index + 1}. {item}
-                      </Text>
-                    ))}
-                  </View>
-
-                  <View style={styles.unpackReasoningCard}>
-                    <Text style={styles.unpackReasoningTitle}>
-                      Here’s why
-                    </Text>
-                    <Text style={styles.unpackReasoningText}>
-                      {unpackPlan.reasoning}
-                    </Text>
-                  </View>
-
-                  {unpackPlan.supportiveNote && (
-                    <View style={styles.unpackSupportCard}>
-                      <Text style={styles.unpackSupportText}>
-                        {unpackPlan.supportiveNote}
-                      </Text>
-                    </View>
-                  )}
-
-                  {unpackPlan.canWait.length > 0 && (
-                    <View style={styles.unpackWaitCard}>
-                      <Text style={styles.unpackWaitTitle}>
-                        We don’t have to carry these just yet.
-                      </Text>
-                      {unpackPlan.canWait.map((item, index) => (
-                        <Text key={`wait-${index}`} style={styles.unpackWaitItem}>
-                          • {item}
-                        </Text>
-                      ))}
-                    </View>
-                  )}
-
-                  <View style={styles.unpackFirstStepCard}>
-                    <Text style={styles.unpackFirstStepTitle}>
-                      One gentle place to begin
-                    </Text>
-                    <Text style={styles.unpackFirstStepText}>
-                      {unpackPlan.firstStep}
-                    </Text>
-                  </View>
-
-                  {unpackPlan.suggestedRoom &&
-                    unpackPlan.safetyLevel !== "urgent" && (
-                      <View style={styles.unpackRoomSuggestionCard}>
-                        <Text style={styles.unpackRoomSuggestionTitle}>
-                          When you’re ready
-                        </Text>
-                        <Text style={styles.unpackRoomSuggestionText}>
-                          {unpackPlan.suggestedRoom === "kitchen"
-                            ? "The Kitchen may help make nourishment feel a little easier."
-                            : unpackPlan.suggestedRoom === "bedroom"
-                              ? "A quieter rest space may help your mind and body settle."
-                              : "The Sunroom may give you a little more room to breathe."}
-                        </Text>
-                      </View>
-                    )}
-
-                  <TouchableOpacity
-                    activeOpacity={0.82}
-                    onPress={returnToLivingRoomMenu}
-                    style={styles.livingRoomPrimaryButton}
-                  >
-                    <Text style={styles.livingRoomPrimaryButtonText}>
-                      Leave the rest here for now
-                    </Text>
-                  </TouchableOpacity>
-                </ScrollView>
-              </Animated.View>
-            )}
           </KeyboardAvoidingView>
         )}
 
@@ -3602,116 +3351,226 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
     justifyContent: "flex-start",
-    paddingTop: 68,
-    paddingHorizontal: 14,
-    paddingBottom: 10,
+    paddingTop: Math.min(138, Math.max(104, height * 0.135)),
+    paddingHorizontal: 18,
+    paddingBottom: Platform.OS === "ios" ? 22 : 12,
   },
   questionText: {
-    color: sageText,
+    color: "#31402E",
     fontFamily: cursiveFont,
-    fontSize: 23,
-    lineHeight: 29,
+    fontSize: 27,
+    lineHeight: 34,
+    fontWeight: "600",
     textAlign: "center",
-    marginBottom: 5,
-    paddingHorizontal: 10,
-    textShadowColor: "rgba(12, 18, 11, 1)",
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 9,
+    marginBottom: 16,
+    paddingHorizontal: 14,
+    textShadowColor: "rgba(255, 248, 232, 0.72)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   entrywayPanel: {
+    flex: 1,
     width: "100%",
     maxWidth: 430,
-    maxHeight: height * 0.76,
-    borderRadius: 27,
-    borderWidth: 1,
-    borderColor: "rgba(241, 246, 237, 0.62)",
-    backgroundColor: "rgba(42, 54, 40, 0.48)",
-    overflow: "hidden",
+    backgroundColor: "transparent",
   },
-  panelContent: { padding: 10, paddingBottom: 10 },
+  panelContent: {
+    flexGrow: 1,
+    paddingHorizontal: 5,
+    paddingTop: 6,
+    paddingBottom: 8,
+  },
   textInput: {
-    minHeight: 52,
-    maxHeight: 76,
-    paddingHorizontal: 11,
-    paddingTop: 7,
-    paddingBottom: 7,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "rgba(241, 246, 237, 0.55)",
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
-    color: sageText,
+    minHeight: 38,
+    maxHeight: 68,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    color: "#33412F",
     fontSize: 16,
-    lineHeight: 22,
+    lineHeight: 21,
   },
   suggestionHeading: {
-    color: softSage,
+    color: "#F8F4E9",
     fontFamily: cursiveFont,
-    fontSize: 17,
-    marginTop: 7,
-    marginBottom: 5,
+    fontSize: 20,
+    fontWeight: "600",
+    marginTop: 0,
+    marginBottom: 18,
     textAlign: "center",
-    textShadowColor: "rgba(12, 18, 11, 0.9)",
+    textShadowColor: "rgba(35, 43, 31, 0.86)",
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 5,
+    textShadowRadius: 4,
   },
   suggestionGrid: {
     width: "100%",
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
+    rowGap: 18,
   },
-  suggestionCardWrapper: { width: "48.5%", marginBottom: 5 },
-  unpackShortcutWrapper: { width: "100%" },
+  suggestionCardWrapper: {
+    width: "46.5%",
+    paddingHorizontal: 1,
+    position: "relative",
+  },
+  lastStickyNoteWrapper: {
+    marginLeft: "26.75%",
+  },
   suggestionCard: {
-    minHeight: 48,
-    flex: 1,
+    width: "100%",
+    aspectRatio: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 5,
-    paddingHorizontal: 6,
-    borderRadius: 27,
+    paddingTop: 22,
+    paddingBottom: 16,
+    paddingHorizontal: 13,
+    borderRadius: 2,
     borderWidth: 1,
-    borderColor: "rgba(241, 246, 237, 0.48)",
-    backgroundColor: "rgba(50, 68, 47, 0.82)",
-    shadowColor: "#F1F6ED",
-    shadowOpacity: 0.2,
-    shadowRadius: 9,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    borderColor: "rgba(235, 241, 216, 0.68)",
+    backgroundColor: "rgba(218, 228, 188, 0.80)",
+    shadowColor: "#263021",
+    shadowOpacity: 0.22,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+    overflow: "hidden",
   },
-  unpackShortcutCard: {
-    minHeight: 46,
-    paddingVertical: 5,
+  clearTape: {
+    position: "absolute",
+    zIndex: 3,
+    top: -8,
+    left: "35%",
+    width: "30%",
+    height: 19,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.34)",
+    backgroundColor: "rgba(249, 246, 225, 0.42)",
+    shadowColor: "#FFFFFF",
+    shadowOpacity: 0.18,
+    shadowRadius: 2,
+    elevation: 6,
   },
-  suggestionIcon: { fontSize: 16, marginBottom: 1, textAlign: "center" },
+  stickyNoteFold: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    width: 18,
+    height: 18,
+    borderTopWidth: 18,
+    borderLeftWidth: 18,
+    borderTopColor: "rgba(105, 130, 96, 0.22)",
+    borderLeftColor: "transparent",
+  },
+  stickyNoteCrease: {
+    position: "absolute",
+    left: "8%",
+    right: "10%",
+    top: 12,
+    height: 1,
+    backgroundColor: "rgba(255, 255, 245, 0.24)",
+    transform: [{ rotate: "-0.5deg" }],
+  },
+  stickyNoteCrinkle: {
+    position: "absolute",
+    left: "14%",
+    right: "11%",
+    bottom: 15,
+    height: 1,
+    backgroundColor: "rgba(79, 91, 63, 0.12)",
+    transform: [{ rotate: "0.8deg" }],
+  },
   suggestionText: {
-    color: sageText,
+    color: "#34412F",
     fontFamily: cursiveFont,
-    fontSize: 14,
-    lineHeight: 17,
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: "700",
     textAlign: "center",
-    textShadowColor: "rgba(10, 15, 9, 0.95)",
+    textShadowColor: "rgba(255, 255, 241, 0.58)",
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 5,
+    textShadowRadius: 1,
+  },
+  otherArea: {
+    marginTop: "auto",
+    paddingTop: 20,
+    width: "88%",
+    alignSelf: "center",
+    position: "relative",
+  },
+  otherPrompt: {
+    color: "#33412F",
+    fontFamily: cursiveFont,
+    fontSize: 19,
+    fontWeight: "700",
+    textAlign: "left",
+    marginBottom: 1,
+  },
+  scrapPaperShadow: {
+    position: "absolute",
+    left: 5,
+    right: 3,
+    top: 24,
+    height: 96,
+    backgroundColor: "rgba(37, 45, 32, 0.16)",
+    transform: [{ rotate: "-0.7deg" }],
+    borderRadius: 2,
+  },
+  scrapPaper: {
+    minHeight: 92,
+    paddingHorizontal: 17,
+    paddingTop: 12,
+    paddingBottom: 10,
+    backgroundColor: "rgba(222, 230, 194, 0.90)",
+    borderWidth: 1,
+    borderColor: "rgba(240, 243, 220, 0.72)",
+    borderRadius: 2,
+    transform: [{ rotate: "0.35deg" }],
+    overflow: "hidden",
+  },
+  scrapFiberTop: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    height: 3,
+    borderTopWidth: 2,
+    borderTopColor: "rgba(255, 255, 239, 0.46)",
+    transform: [{ rotate: "-0.35deg" }],
+  },
+  scrapFiberBottom: {
+    position: "absolute",
+    left: 3,
+    right: 2,
+    bottom: 0,
+    height: 3,
+    borderBottomWidth: 2,
+    borderBottomColor: "rgba(99, 111, 78, 0.16)",
+    transform: [{ rotate: "0.55deg" }],
   },
   continueButton: {
     alignSelf: "center",
-    marginTop: 5,
-    paddingVertical: 8,
-    paddingHorizontal: 26,
-    borderRadius: 24,
+    marginTop: 9,
+    paddingVertical: 7,
+    paddingHorizontal: 22,
+    borderRadius: 3,
     borderWidth: 1,
-    borderColor: "rgba(241, 246, 237, 0.68)",
-    backgroundColor: "rgba(39, 55, 37, 0.92)",
+    borderColor: "rgba(224, 232, 200, 0.72)",
+    backgroundColor: "rgba(202, 216, 174, 0.86)",
+    shadowColor: "#263021",
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
   },
   continueButtonDisabled: { opacity: 0.4 },
   continueText: {
-    color: "#F8FAF6",
+    color: "#34412F",
     fontFamily: cursiveFont,
-    fontSize: 20,
-    textShadowColor: "rgba(10,15,9,0.75)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    fontSize: 18,
+    fontWeight: "700",
   },
   responseCard: {
     position: "absolute",
