@@ -1,5 +1,5 @@
 import React from "react";
-import { Animated, Image, StyleSheet } from "react-native";
+import { Animated, Image, Pressable, StyleSheet } from "react-native";
 
 type EntrywayProps = {
   entrywayOpacity: any;
@@ -7,6 +7,8 @@ type EntrywayProps = {
   entrywayTranslateY: any;
   entrywayScale: any;
   entrywayImage: any;
+  trayEnabled?: boolean;
+  onOpenUnpack?: () => void;
 };
 
 export default function Entryway({
@@ -15,10 +17,12 @@ export default function Entryway({
   entrywayTranslateY,
   entrywayScale,
   entrywayImage,
+  trayEnabled = false,
+  onOpenUnpack,
 }: EntrywayProps) {
   return (
     <Animated.View
-      pointerEvents="none"
+      pointerEvents={trayEnabled ? "box-none" : "none"}
       style={[
         styles.scene,
         {
@@ -36,6 +40,20 @@ export default function Entryway({
         style={styles.fullScreenImage}
         resizeMode="cover"
       />
+
+      {trayEnabled && onOpenUnpack && (
+        <Pressable
+          onPress={onOpenUnpack}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.trayHotspot,
+            pressed && styles.trayHotspotPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open Unpack"
+          accessibilityHint="Use the paper in the catch-all tray to set down what is on your mind"
+        />
+      )}
     </Animated.View>
   );
 }
@@ -47,5 +65,17 @@ const styles = StyleSheet.create({
   fullScreenImage: {
     width: "100%",
     height: "100%",
+  },
+  trayHotspot: {
+    position: "absolute",
+    left: "5%",
+    top: "49%",
+    width: "28%",
+    height: "6%",
+    borderRadius: 24,
+    zIndex: 20,
+  },
+  trayHotspotPressed: {
+    backgroundColor: "rgba(241, 235, 218, 0.10)",
   },
 });

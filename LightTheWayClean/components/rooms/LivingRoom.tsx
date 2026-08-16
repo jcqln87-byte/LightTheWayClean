@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Animated,
+  Keyboard,
   ScrollView,
   StyleProp,
   Text,
@@ -109,6 +110,7 @@ type LivingRoomProps = {
   createUnpackPlan: () => void;
   returnToUnpackScope: () => void;
   unpackPlan: UnpackPlan | null;
+  onOpenSuggestedRoom: (room: Room) => void;
 };
 
 export default function LivingRoom({
@@ -133,15 +135,30 @@ export default function LivingRoom({
   createUnpackPlan,
   returnToUnpackScope,
   unpackPlan,
+  onOpenSuggestedRoom,
 }: LivingRoomProps) {
+  const unpackArrivalTransform = {
+    transform: [
+      {
+        translateY: unpackOpacity.interpolate({
+          inputRange: [0, 1],
+          outputRange: [7, 0],
+        }),
+      },
+      {
+        scale: unpackOpacity.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.992, 1],
+        }),
+      },
+    ],
+  };
+
   return (
     <View>
       {livingRoomStage === "menu" && (
         <Animated.View
-          style={[
-            styles.livingRoomMenuCard,
-            { opacity: mainRoomMenuOpacity },
-          ]}
+          style={[styles.livingRoomMenuCard, { opacity: mainRoomMenuOpacity }]}
         >
           <Text style={styles.livingRoomMenuTitle}>
             What would feel most helpful right now?
@@ -163,7 +180,9 @@ export default function LivingRoom({
             onPress={openAdvice}
             style={styles.livingRoomComingSoonCard}
           >
-            <Text style={styles.livingRoomComingSoonTitle}>Talk it through</Text>
+            <Text style={styles.livingRoomComingSoonTitle}>
+              Talk it through
+            </Text>
             <Text style={styles.livingRoomComingSoonText}>
               Stay with one situation and gently work through it.
             </Text>
@@ -182,11 +201,15 @@ export default function LivingRoom({
 
       {livingRoomStage === "unpackScope" && (
         <Animated.View
-          style={[styles.unpackScopeCard, { opacity: unpackOpacity }]}
+          style={[
+            styles.unpackScopeCard,
+            { opacity: unpackOpacity },
+            unpackArrivalTransform,
+          ]}
         >
           <Text style={styles.unpackTitle}>Unpack</Text>
           <Text style={styles.unpackIntro}>
-            Where would you like to begin?
+            You don’t have to organize it first.
           </Text>
 
           <TouchableOpacity
@@ -194,10 +217,8 @@ export default function LivingRoom({
             onPress={() => chooseUnpackScope("mind")}
             style={styles.unpackScopeOption}
           >
-            <Text style={styles.unpackScopeTitle}>Mind</Text>
-            <Text style={styles.unpackScopeText}>
-              Clear the mental clutter.
-            </Text>
+            <Text style={styles.unpackScopeTitle}>My Mind</Text>
+            <Text style={styles.unpackScopeText}>Clear some mental space.</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -205,9 +226,9 @@ export default function LivingRoom({
             onPress={() => chooseUnpackScope("day")}
             style={styles.unpackScopeOption}
           >
-            <Text style={styles.unpackScopeTitle}>Today</Text>
+            <Text style={styles.unpackScopeTitle}>My Day</Text>
             <Text style={styles.unpackScopeText}>
-              Find a realistic path through today.
+              Sort out what needs your attention today.
             </Text>
           </TouchableOpacity>
 
@@ -216,19 +237,9 @@ export default function LivingRoom({
             onPress={() => chooseUnpackScope("week")}
             style={styles.unpackScopeOption}
           >
-            <Text style={styles.unpackScopeTitle}>This Week</Text>
+            <Text style={styles.unpackScopeTitle}>My Week</Text>
             <Text style={styles.unpackScopeText}>
-              Organize the days ahead without carrying them all at once.
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={returnToLivingRoomMenu}
-            style={styles.livingRoomTextButton}
-          >
-            <Text style={styles.livingRoomTextButtonText}>
-              choose something else
+              See what matters now—and what can wait.
             </Text>
           </TouchableOpacity>
         </Animated.View>
@@ -236,18 +247,17 @@ export default function LivingRoom({
 
       {livingRoomStage === "unpackWriting" && unpackScope && (
         <Animated.View
-          style={[styles.unpackWritingCard, { opacity: unpackOpacity }]}
+          style={[
+            styles.unpackWritingCard,
+            { opacity: unpackOpacity },
+            unpackArrivalTransform,
+          ]}
         >
-          <Text style={styles.unpackTitle}>
-            {unpackScope === "mind"
-              ? "Unpack my mind"
-              : unpackScope === "day"
-                ? "Unpack my day"
-                : "Unpack my week"}
-          </Text>
+          <Text style={styles.unpackTitle}>Set it down here.</Text>
 
           <Text style={styles.unpackWritingPrompt}>
-            Put it all here. It does not need to be organized yet.
+            Tasks, worries, reminders, unfinished thoughts—whatever is taking up
+            space.
           </Text>
 
           <TextInput
@@ -256,10 +266,15 @@ export default function LivingRoom({
             placeholder="start anywhere..."
             placeholderTextColor="rgba(86, 76, 65, 0.46)"
             multiline
+            returnKeyType="done"
+            blurOnSubmit
+            onSubmitEditing={Keyboard.dismiss}
             maxLength={2600}
             textAlignVertical="top"
             style={styles.unpackTextInput}
           />
+
+          <Text style={styles.unpackIntro}>Messy is completely okay.</Text>
 
           <TouchableOpacity
             activeOpacity={0.82}
@@ -290,111 +305,165 @@ export default function LivingRoom({
       {livingRoomStage === "unpackSorting" && (
         <Animated.View
           pointerEvents="none"
-          style={[styles.unpackSortingCard, { opacity: unpackOpacity }]}
+          style={[
+            styles.unpackSortingCard,
+            { opacity: unpackOpacity },
+            unpackArrivalTransform,
+          ]}
         >
-          <Text style={styles.unpackSortingTitle}>Thank you.</Text>
+          <Text style={styles.unpackSortingTitle}>I’ve got it.</Text>
           <Text style={styles.unpackSortingText}>
-            I’m looking for a place to begin.
+            Let me find a gentle place to begin.
           </Text>
         </Animated.View>
       )}
 
       {livingRoomStage === "unpackPlan" && unpackPlan && unpackScope && (
         <Animated.View
-          style={[styles.unpackPlanShell, { opacity: unpackOpacity }]}
+          style={[
+            styles.unpackPlanShell,
+            { opacity: unpackOpacity },
+            unpackArrivalTransform,
+          ]}
         >
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.unpackPlanContent}
           >
-            <Text style={styles.unpackPlanTitle}>
-              Thank you for trusting me with this.
-            </Text>
-            <Text style={styles.unpackAcknowledgement}>
-              {unpackPlan.acknowledgement}
-            </Text>
-            <Text style={styles.unpackReflection}>
-              {unpackPlan.reflection}
+            <Text
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.15}
+              minimumFontScale={0.78}
+              numberOfLines={2}
+              style={styles.unpackPlanTitle}
+            >
+              Here’s your way forward
             </Text>
 
-            {unpackPlan.connectedThemes.length > 0 && (
-              <View style={styles.unpackThemesCard}>
-                <Text style={styles.unpackThemesTitle}>
-                  I noticed a few things that seem connected
-                </Text>
-                <Text style={styles.unpackThemesText}>
-                  {unpackPlan.connectedThemes.join("  •  ")}
-                </Text>
-              </View>
-            )}
+            <View style={styles.unpackFirstStepCard}>
+              <Text
+                maxFontSizeMultiplier={1.15}
+                style={styles.unpackFirstStepTitle}
+              >
+                Start here
+              </Text>
+              <Text
+                maxFontSizeMultiplier={1.15}
+                style={styles.unpackFirstStepText}
+              >
+                {unpackPlan.firstStep}
+              </Text>
+            </View>
 
             <View style={styles.unpackCarryCard}>
-              <Text style={styles.unpackCarryTitle}>
-                {unpackScope === "week"
-                  ? "If I were sitting beside you, here’s what I’d keep in front of us this week."
-                  : unpackScope === "day"
-                    ? "If I were sitting beside you, here’s where I’d begin today."
-                    : "If I were sitting beside you, here’s what I’d carry first."}
+              <Text
+                maxFontSizeMultiplier={1.15}
+                style={styles.unpackCarryTitle}
+              >
+                Keep in front of you
               </Text>
 
               {unpackPlan.carry.map((item, index) => (
-                <Text key={`carry-${index}`} style={styles.unpackPlanItem}>
+                <Text
+                  key={`carry-${index}`}
+                  maxFontSizeMultiplier={1.15}
+                  style={styles.unpackPlanItem}
+                >
                   {index + 1}. {item}
                 </Text>
               ))}
             </View>
 
-            <View style={styles.unpackReasoningCard}>
-              <Text style={styles.unpackReasoningTitle}>Here’s why</Text>
-              <Text style={styles.unpackReasoningText}>
-                {unpackPlan.reasoning}
-              </Text>
-            </View>
-
-            {unpackPlan.supportiveNote && (
-              <View style={styles.unpackSupportCard}>
-                <Text style={styles.unpackSupportText}>
-                  {unpackPlan.supportiveNote}
-                </Text>
-              </View>
-            )}
-
             {unpackPlan.canWait.length > 0 && (
               <View style={styles.unpackWaitCard}>
-                <Text style={styles.unpackWaitTitle}>
-                  We don’t have to carry these just yet.
+                <Text
+                  maxFontSizeMultiplier={1.15}
+                  style={styles.unpackWaitTitle}
+                >
+                  This can wait
                 </Text>
                 {unpackPlan.canWait.map((item, index) => (
-                  <Text key={`wait-${index}`} style={styles.unpackWaitItem}>
+                  <Text
+                    key={`wait-${index}`}
+                    maxFontSizeMultiplier={1.15}
+                    style={styles.unpackWaitItem}
+                  >
                     • {item}
                   </Text>
                 ))}
               </View>
             )}
 
-            <View style={styles.unpackFirstStepCard}>
-              <Text style={styles.unpackFirstStepTitle}>
-                One gentle place to begin
+            <View style={styles.unpackReasoningCard}>
+              <Text
+                maxFontSizeMultiplier={1.15}
+                style={styles.unpackReasoningTitle}
+              >
+                What I noticed
               </Text>
-              <Text style={styles.unpackFirstStepText}>
-                {unpackPlan.firstStep}
+              <Text
+                maxFontSizeMultiplier={1.15}
+                style={styles.unpackAcknowledgement}
+              >
+                {unpackPlan.acknowledgement}
+              </Text>
+              <Text
+                maxFontSizeMultiplier={1.15}
+                style={styles.unpackReflection}
+              >
+                {unpackPlan.reflection}
               </Text>
             </View>
 
+            {unpackPlan.supportiveNote && (
+              <View style={styles.unpackSupportCard}>
+                <Text
+                  maxFontSizeMultiplier={1.15}
+                  style={styles.unpackSupportText}
+                >
+                  {unpackPlan.supportiveNote}
+                </Text>
+              </View>
+            )}
+
             {unpackPlan.suggestedRoom &&
               unpackPlan.safetyLevel !== "urgent" && (
-                <View style={styles.unpackRoomSuggestionCard}>
-                  <Text style={styles.unpackRoomSuggestionTitle}>
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Go to the ${unpackPlan.suggestedRoom}`}
+                  onPress={() =>
+                    onOpenSuggestedRoom(unpackPlan.suggestedRoom as Room)
+                  }
+                  style={styles.unpackRoomSuggestionCard}
+                >
+                  <Text
+                    maxFontSizeMultiplier={1.15}
+                    style={styles.unpackRoomSuggestionTitle}
+                  >
                     When you’re ready
                   </Text>
-                  <Text style={styles.unpackRoomSuggestionText}>
+                  <Text
+                    maxFontSizeMultiplier={1.15}
+                    style={styles.unpackRoomSuggestionText}
+                  >
                     {unpackPlan.suggestedRoom === "kitchen"
                       ? "The Kitchen may help make nourishment feel a little easier."
                       : unpackPlan.suggestedRoom === "bedroom"
-                        ? "A quieter rest space may help your mind and body settle."
-                        : "The Sunroom may give you a little more room to breathe."}
+                        ? "The Bedroom may help your mind and body settle."
+                        : unpackPlan.suggestedRoom === "bathroom"
+                          ? "The Bathroom may offer a gentle place for some care."
+                          : unpackPlan.suggestedRoom === "mainroom"
+                            ? "The Living Room is here if you want to talk it through."
+                            : "The Sunroom may give you a little more room to breathe."}
                   </Text>
-                </View>
+                  <Text
+                    maxFontSizeMultiplier={1.15}
+                    style={styles.unpackRoomSuggestionText}
+                  >
+                    tap to go there
+                  </Text>
+                </TouchableOpacity>
               )}
 
             <TouchableOpacity
